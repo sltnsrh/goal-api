@@ -98,6 +98,10 @@ class PlanTaskResponse(BaseModel):
     completed_at: datetime | None = None
 
 
+class PlanTaskUpdateRequest(BaseModel):
+    is_done: bool
+
+
 class GoalPlanDetailResponse(BaseModel):
     id: str
     goal_id: str

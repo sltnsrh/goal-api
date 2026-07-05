@@ -340,6 +340,115 @@ def test_get_goal_plan_returns_404_for_unknown_plan_id():
     assert response.json()["detail"]["code"] == "GOAL_PLAN_NOT_FOUND"
 
 
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_patch_plan_task_marks_task_done(mock_analyze, mock_generate_plan):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.return_value = _MOCK_PLAN
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+    plan = client.post(f"/goals/{goal_id}/plan").json()
+    task_id = plan["tasks"][0]["id"]
+
+    response = client.patch(
+        f"/goals/{goal_id}/plans/{plan['id']}/tasks/{task_id}",
+        json={"is_done": True},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["id"] == task_id
+    assert data["is_done"] is True
+    assert data["completed_at"] is not None
+
+    plan_response = client.get(f"/goals/{goal_id}/plans/{plan['id']}")
+    assert plan_response.json()["tasks"][0]["is_done"] is True
+    assert plan_response.json()["tasks"][0]["completed_at"] is not None
+
+
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_patch_plan_task_marks_task_not_done(mock_analyze, mock_generate_plan):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.return_value = _MOCK_PLAN
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+    plan = client.post(f"/goals/{goal_id}/plan").json()
+    task_id = plan["tasks"][0]["id"]
+    client.patch(
+        f"/goals/{goal_id}/plans/{plan['id']}/tasks/{task_id}",
+        json={"is_done": True},
+    )
+
+    response = client.patch(
+        f"/goals/{goal_id}/plans/{plan['id']}/tasks/{task_id}",
+        json={"is_done": False},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["is_done"] is False
+    assert data["completed_at"] is None
+
+
+def test_patch_plan_task_returns_404_for_unknown_goal_id():
+    response = client.patch(
+        "/goals/00000000-0000-0000-0000-000000000000/plans/plan-123/tasks/task-123",
+        json={"is_done": True},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "GOAL_NOT_FOUND"
+
+
+def test_patch_plan_task_returns_404_for_unknown_plan_id():
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+
+    response = client.patch(
+        f"/goals/{goal_id}/plans/00000000-0000-0000-0000-000000000000/tasks/task-123",
+        json={"is_done": True},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "GOAL_PLAN_NOT_FOUND"
+
+
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_patch_plan_task_returns_404_for_unknown_task_id(mock_analyze, mock_generate_plan):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.return_value = _MOCK_PLAN
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+    plan_id = client.post(f"/goals/{goal_id}/plan").json()["id"]
+
+    response = client.patch(
+        f"/goals/{goal_id}/plans/{plan_id}/tasks/00000000-0000-0000-0000-000000000000",
+        json={"is_done": True},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "GOAL_PLAN_TASK_NOT_FOUND"
+
+
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_patch_plan_task_returns_422_for_empty_body(mock_analyze, mock_generate_plan):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.return_value = _MOCK_PLAN
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+    plan = client.post(f"/goals/{goal_id}/plan").json()
+    task_id = plan["tasks"][0]["id"]
+
+    response = client.patch(
+        f"/goals/{goal_id}/plans/{plan['id']}/tasks/{task_id}",
+        json={},
+    )
+
+    assert response.status_code == 422
+
+
 _UPDATE_PAYLOAD = {
     "goal": "Run a full marathon",
     "weekly_hours": 7,

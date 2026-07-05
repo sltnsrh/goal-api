@@ -17,6 +17,7 @@ from app.schemas import (
     GoalUpdateRequest,
     Milestone,
     PlanTaskResponse,
+    PlanTaskUpdateRequest,
 )
 from app.services import goal_analyzer, goal_planner
 
@@ -191,3 +192,19 @@ def get_goal_plan(db: Session, goal_id: str, plan_id: str) -> GoalPlanDetailResp
     if plan is None:
         return None
     return build_plan_detail_response(plan)
+
+
+def goal_plan_exists(db: Session, goal_id: str, plan_id: str) -> bool:
+    return plan_repository.plan_exists_for_goal(db, goal_id, plan_id)
+
+
+def update_plan_task(
+    db: Session,
+    plan_id: str,
+    task_id: str,
+    request: PlanTaskUpdateRequest,
+) -> PlanTaskResponse | None:
+    task = plan_repository.update_plan_task(db, plan_id, task_id, request.is_done)
+    if task is None:
+        return None
+    return PlanTaskResponse.model_validate(task)

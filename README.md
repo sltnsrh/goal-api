@@ -56,6 +56,7 @@ Create a goal:
 - `POST /goals/{goal_id}/plan`
 - `GET /goals/{goal_id}/plans`
 - `GET /goals/{goal_id}/plans/{plan_id}`
+- `PATCH /goals/{goal_id}/plans/{plan_id}/tasks/{task_id}`
 
 ## Tech stack
 
@@ -138,6 +139,7 @@ Implemented:
 - Goal planning
 - Plan history persistence
 - Checkable plan tasks
+- Plan task completion
 - Test coverage
 
 Planned:

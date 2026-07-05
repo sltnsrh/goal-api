@@ -13,6 +13,8 @@ from app.schemas import (
     GoalPlanListResponse,
     GoalResponse,
     GoalUpdateRequest,
+    PlanTaskResponse,
+    PlanTaskUpdateRequest,
 )
 from app.services import goal_service
 
@@ -21,6 +23,7 @@ router = APIRouter(prefix="/goals", tags=["goals"])
 _NOT_FOUND = {"code": "GOAL_NOT_FOUND", "message": "Goal not found"}
 _PLAN_NOT_FOUND = {"code": "GOAL_PLAN_NOT_FOUND", "message": "Goal plan not found"}
 _PLAN_NOT_READY = {"code": "GOAL_PLAN_NOT_READY", "message": "Goal must be analyzed and feasible before planning"}
+_PLAN_TASK_NOT_FOUND = {"code": "GOAL_PLAN_TASK_NOT_FOUND", "message": "Goal plan task not found"}
 
 
 @router.post("", response_model=GoalResponse, status_code=201)
@@ -117,6 +120,27 @@ def get_goal_plan(
     if plan is None:
         raise HTTPException(status_code=404, detail=_PLAN_NOT_FOUND)
     return plan
+
+
+@router.patch("/{goal_id}/plans/{plan_id}/tasks/{task_id}", response_model=PlanTaskResponse)
+def update_plan_task(
+    goal_id: str,
+    plan_id: str,
+    task_id: str,
+    request: PlanTaskUpdateRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> PlanTaskResponse:
+    entity = goal_service.get_goal(db, goal_id)
+    if entity is None:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+
+    if not goal_service.goal_plan_exists(db, goal_id, plan_id):
+        raise HTTPException(status_code=404, detail=_PLAN_NOT_FOUND)
+
+    task = goal_service.update_plan_task(db, plan_id, task_id, request)
+    if task is None:
+        raise HTTPException(status_code=404, detail=_PLAN_TASK_NOT_FOUND)
+    return task
 
 
 @router.patch("/{goal_id}", response_model=GoalResponse)
