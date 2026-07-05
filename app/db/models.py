@@ -1,6 +1,7 @@
 import uuid
 
-from sqlalchemy import Column, DateTime, Integer, String, Text, text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, text
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from app.db.database import Base
@@ -18,3 +19,35 @@ class GoalEntity(Base):
     analysis_status = Column(String(20), nullable=False, default="not_analyzed", server_default=text("'not_analyzed'"))
     analysis_updated_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
+
+
+class PlanEntity(Base):
+    __tablename__ = "plans"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    goal_id = Column(String, ForeignKey("goals.id"), nullable=False, index=True)
+    current_phase = Column(String(500), nullable=False)
+    milestones_json = Column(Text, nullable=False)
+    input_snapshot_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, server_default=func.now())
+
+    tasks = relationship(
+        "PlanTaskEntity",
+        back_populates="plan",
+        cascade="all, delete-orphan",
+        order_by="PlanTaskEntity.position",
+    )
+
+
+class PlanTaskEntity(Base):
+    __tablename__ = "plan_tasks"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    plan_id = Column(String, ForeignKey("plans.id"), nullable=False, index=True)
+    title = Column(String(500), nullable=False)
+    position = Column(Integer, nullable=False)
+    is_done = Column(Boolean, nullable=False, default=False, server_default=text("0"))
+    completed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, server_default=func.now())
+
+    plan = relationship("PlanEntity", back_populates="tasks")

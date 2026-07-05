@@ -88,6 +88,32 @@ class GoalPlanResponse(BaseModel):
     next_week_tasks: list[str]
 
 
+class PlanTaskResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    title: str
+    position: int
+    is_done: bool
+    completed_at: datetime | None = None
+
+
+class GoalPlanDetailResponse(BaseModel):
+    id: str
+    goal_id: str
+    current_phase: str
+    milestones: list[Milestone]
+    tasks: list[PlanTaskResponse]
+    created_at: datetime
+
+
+class GoalPlanListResponse(BaseModel):
+    items: list[GoalPlanDetailResponse]
+    total: int
+    limit: int
+    offset: int
+
+
 class GoalUpdateRequest(BaseModel):
     goal: str | None = Field(default=None, min_length=5, max_length=500)
     deadline_months: int | None = Field(default=None, gt=0, le=120)

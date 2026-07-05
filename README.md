@@ -21,6 +21,7 @@ Goal OS API is a learning project focused on production-style AI integration pat
 - Analyze a saved goal with OpenAI
 - Update a goal with `PATCH`
 - Generate a plan only after a feasible analysis
+- Store generated plan history with checkable next-week tasks
 
 ## API flow
 
@@ -29,6 +30,7 @@ Goal OS API is a learning project focused on production-style AI integration pat
 3. `PATCH /goals/{goal_id}` if the goal changes
 4. `POST /goals/{goal_id}/analyze` again
 5. `POST /goals/{goal_id}/plan`
+6. `GET /goals/{goal_id}/plans`
 
 ## Example
 
@@ -52,6 +54,8 @@ Create a goal:
 - `PATCH /goals/{goal_id}`
 - `POST /goals/{goal_id}/analyze`
 - `POST /goals/{goal_id}/plan`
+- `GET /goals/{goal_id}/plans`
+- `GET /goals/{goal_id}/plans/{plan_id}`
 
 ## Tech stack
 
@@ -132,10 +136,13 @@ Implemented:
 - Goal analysis
 - Goal updates
 - Goal planning
+- Plan history persistence
+- Checkable plan tasks
 - Test coverage
 
 Planned:
 
+- Weekly reviews
 - PostgreSQL
 - Docker
 - CI/CD
@@ -145,5 +152,6 @@ Planned:
 
 - `GET /goals` returns a compact list response.
 - `GET /goals/{goal_id}` returns goal details plus analysis state and parsed analysis payload.
+- `POST /goals/{goal_id}/plan` persists a generated plan and returns its tasks.
 - `POST /goals/{goal_id}/plan` returns `409 Conflict` unless the goal has been analyzed and `feasible == true`.
 - SQLite data lives outside git in `./data/goals.db`.

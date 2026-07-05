@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from unittest.mock import patch
 
@@ -256,7 +257,7 @@ def test_plan_goal_returns_409_when_goal_is_not_feasible(mock_analyze):
 
 @patch("app.services.goal_service.goal_planner.generate_plan")
 @patch("app.services.goal_service.goal_analyzer.analyze_goal")
-def test_plan_goal_returns_200_with_analysis_and_plan(mock_analyze, mock_generate_plan):
+def test_plan_goal_returns_200_and_persists_plan(mock_analyze, mock_generate_plan):
     mock_analyze.return_value = _MOCK_ANALYSIS
     mock_generate_plan.return_value = _MOCK_PLAN
 
@@ -267,10 +268,76 @@ def test_plan_goal_returns_200_with_analysis_and_plan(mock_analyze, mock_generat
 
     assert response.status_code == 200
     data = response.json()
+    assert "id" in data
+    assert data["goal_id"] == goal_id
     assert data["current_phase"] == _MOCK_PLAN.current_phase
+    assert data["created_at"] is not None
     assert len(data["milestones"]) == 1
     assert data["milestones"][0]["title"] == _MOCK_PLAN.milestones[0].title
-    assert data["next_week_tasks"] == _MOCK_PLAN.next_week_tasks
+    assert [task["title"] for task in data["tasks"]] == _MOCK_PLAN.next_week_tasks
+    assert [task["position"] for task in data["tasks"]] == [1, 2, 3]
+    assert [task["is_done"] for task in data["tasks"]] == [False, False, False]
+    assert [task["completed_at"] for task in data["tasks"]] == [None, None, None]
+
+    db = _TestSession()
+    persisted_plan = (
+        db.query(models.PlanEntity)
+        .filter(models.PlanEntity.id == data["id"], models.PlanEntity.goal_id == goal_id)
+        .first()
+    )
+    db.close()
+    assert persisted_plan is not None
+    assert json.loads(persisted_plan.input_snapshot_json)["goal"] == _VALID_PAYLOAD["goal"]
+
+
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_list_goal_plans_returns_paginated_history(mock_analyze, mock_generate_plan):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.return_value = _MOCK_PLAN
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+    client.post(f"/goals/{goal_id}/plan")
+    client.post(f"/goals/{goal_id}/plan")
+
+    response = client.get(f"/goals/{goal_id}/plans", params={"limit": 1, "offset": 0})
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 2
+    assert data["limit"] == 1
+    assert data["offset"] == 0
+    assert len(data["items"]) == 1
+    assert data["items"][0]["goal_id"] == goal_id
+    assert len(data["items"][0]["tasks"]) == 3
+
+
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_get_goal_plan_returns_persisted_plan(mock_analyze, mock_generate_plan):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.return_value = _MOCK_PLAN
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+    plan_id = client.post(f"/goals/{goal_id}/plan").json()["id"]
+
+    response = client.get(f"/goals/{goal_id}/plans/{plan_id}")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["id"] == plan_id
+    assert data["goal_id"] == goal_id
+    assert data["current_phase"] == _MOCK_PLAN.current_phase
+    assert [task["title"] for task in data["tasks"]] == _MOCK_PLAN.next_week_tasks
+
+
+def test_get_goal_plan_returns_404_for_unknown_plan_id():
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+
+    response = client.get(f"/goals/{goal_id}/plans/00000000-0000-0000-0000-000000000000")
+
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "GOAL_PLAN_NOT_FOUND"
 
 
 _UPDATE_PAYLOAD = {
@@ -325,3 +392,20 @@ def test_patch_goal_clears_previous_analysis(mock_analyze):
     entity = db.query(models.GoalEntity).filter(models.GoalEntity.id == goal_id).first()
     db.close()
     assert entity.analysis_json is None  # type: ignore[assignment] 
+
+
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_patch_goal_keeps_historical_plans(mock_analyze, mock_generate_plan):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.return_value = _MOCK_PLAN
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+    plan_id = client.post(f"/goals/{goal_id}/plan").json()["id"]
+
+    patch_response = client.patch(f"/goals/{goal_id}", json=_UPDATE_PAYLOAD)
+    plan_response = client.get(f"/goals/{goal_id}/plans/{plan_id}")
+
+    assert patch_response.status_code == 200
+    assert plan_response.status_code == 200
+    assert plan_response.json()["id"] == plan_id

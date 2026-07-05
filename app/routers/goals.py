@@ -9,7 +9,8 @@ from app.schemas import (
     GoalCreateRequest,
     GoalDetailResponse,
     GoalListResponse,
-    GoalPlanResponse,
+    GoalPlanDetailResponse,
+    GoalPlanListResponse,
     GoalResponse,
     GoalUpdateRequest,
 )
@@ -18,6 +19,7 @@ from app.services import goal_service
 router = APIRouter(prefix="/goals", tags=["goals"])
 
 _NOT_FOUND = {"code": "GOAL_NOT_FOUND", "message": "Goal not found"}
+_PLAN_NOT_FOUND = {"code": "GOAL_PLAN_NOT_FOUND", "message": "Goal plan not found"}
 _PLAN_NOT_READY = {"code": "GOAL_PLAN_NOT_READY", "message": "Goal must be analyzed and feasible before planning"}
 
 
@@ -69,13 +71,13 @@ def analyze_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalA
         ) from e
 
 
-@router.post("/{goal_id}/plan", response_model=GoalPlanResponse)
-def plan_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalPlanResponse:
+@router.post("/{goal_id}/plan", response_model=GoalPlanDetailResponse)
+def plan_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalPlanDetailResponse:
     entity = goal_service.get_goal(db, goal_id)
     if entity is None:
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
     try:
-        return goal_service.generate_goal_plan(entity)
+        return goal_service.generate_goal_plan(db, entity)
     except goal_service.GoalPlanNotReadyError as e:
         raise HTTPException(
             status_code=409,
@@ -86,6 +88,35 @@ def plan_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalPlan
             status_code=502,
             detail={"code": "AI_PROVIDER_ERROR", "message": str(e)},
         ) from e
+
+
+@router.get("/{goal_id}/plans", response_model=GoalPlanListResponse)
+def list_goal_plans(
+    goal_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> GoalPlanListResponse:
+    entity = goal_service.get_goal(db, goal_id)
+    if entity is None:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    return goal_service.list_goal_plans(db, goal_id, limit, offset)
+
+
+@router.get("/{goal_id}/plans/{plan_id}", response_model=GoalPlanDetailResponse)
+def get_goal_plan(
+    goal_id: str,
+    plan_id: str,
+    db: Annotated[Session, Depends(get_db)],
+) -> GoalPlanDetailResponse:
+    entity = goal_service.get_goal(db, goal_id)
+    if entity is None:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+
+    plan = goal_service.get_goal_plan(db, goal_id, plan_id)
+    if plan is None:
+        raise HTTPException(status_code=404, detail=_PLAN_NOT_FOUND)
+    return plan
 
 
 @router.patch("/{goal_id}", response_model=GoalResponse)
