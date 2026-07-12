@@ -15,8 +15,16 @@ class AnalysisStatus(str, Enum):
     analyzed = "analyzed"
 
 
+class ApiErrorCode(str, Enum):
+    goal_not_found = "GOAL_NOT_FOUND"
+    goal_plan_not_found = "GOAL_PLAN_NOT_FOUND"
+    goal_plan_not_ready = "GOAL_PLAN_NOT_READY"
+    goal_plan_task_not_found = "GOAL_PLAN_TASK_NOT_FOUND"
+    ai_provider_error = "AI_PROVIDER_ERROR"
+
+
 class ApiErrorDetail(BaseModel):
-    code: str
+    code: ApiErrorCode
     message: str
 
 

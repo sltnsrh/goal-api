@@ -62,6 +62,19 @@ Create a goal:
 - `POST /goals/{goal_id}/reviews`
 - `GET /goals/{goal_id}/reviews`
 
+## Error Responses
+
+Error responses use a stable code and a human-readable message. Available responses are documented in OpenAPI.
+
+```json
+{
+  "detail": {
+    "code": "GOAL_PLAN_NOT_READY",
+    "message": "Goal analysis indicates the goal is not feasible"
+  }
+}
+```
+
 ## Tech stack
 
 - FastAPI
@@ -147,6 +160,8 @@ Implemented:
 - Checkable plan tasks
 - Plan task completion
 - Weekly reviews
+- Centralized settings and OpenAI client
+- Typed and documented API error responses
 - Test coverage
 
 Planned:

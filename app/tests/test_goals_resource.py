@@ -99,6 +99,15 @@ def test_openapi_documents_error_responses():
         error_schema = responses[status_code]["content"]["application/json"]["schema"]
         assert error_schema == {"$ref": "#/components/schemas/ApiErrorResponse"}
 
+    error_codes = schema["components"]["schemas"]["ApiErrorCode"]["enum"]
+    assert error_codes == [
+        "GOAL_NOT_FOUND",
+        "GOAL_PLAN_NOT_FOUND",
+        "GOAL_PLAN_NOT_READY",
+        "GOAL_PLAN_TASK_NOT_FOUND",
+        "AI_PROVIDER_ERROR",
+    ]
+
 
 # ============================================================================
 # POST /goals

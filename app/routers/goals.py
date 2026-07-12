@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.schemas import (
+    ApiErrorCode,
+    ApiErrorDetail,
     ApiErrorResponse,
     GoalAnalyzeResponse,
     GoalCreateRequest,
@@ -24,10 +26,21 @@ from app.services import goal_service
 
 router = APIRouter(prefix="/goals", tags=["goals"])
 
-_NOT_FOUND = {"code": "GOAL_NOT_FOUND", "message": "Goal not found"}
-_PLAN_NOT_FOUND = {"code": "GOAL_PLAN_NOT_FOUND", "message": "Goal plan not found"}
-_PLAN_NOT_READY = {"code": "GOAL_PLAN_NOT_READY", "message": "Goal must be analyzed and feasible before planning"}
-_PLAN_TASK_NOT_FOUND = {"code": "GOAL_PLAN_TASK_NOT_FOUND", "message": "Goal plan task not found"}
+
+def _api_error(code: ApiErrorCode, message: str) -> dict[str, str]:
+    return ApiErrorDetail(code=code, message=message).model_dump(mode="json")
+
+
+_NOT_FOUND = _api_error(ApiErrorCode.goal_not_found, "Goal not found")
+_PLAN_NOT_FOUND = _api_error(ApiErrorCode.goal_plan_not_found, "Goal plan not found")
+_PLAN_NOT_READY = _api_error(
+    ApiErrorCode.goal_plan_not_ready,
+    "Goal must be analyzed and feasible before planning",
+)
+_PLAN_TASK_NOT_FOUND = _api_error(
+    ApiErrorCode.goal_plan_task_not_found,
+    "Goal plan task not found",
+)
 
 _NOT_FOUND_RESPONSE = {404: {"model": ApiErrorResponse, "description": "Resource not found"}}
 _PLAN_NOT_READY_RESPONSE = {409: {"model": ApiErrorResponse, "description": "Goal plan is not ready"}}
@@ -82,7 +95,7 @@ def analyze_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalA
     except goal_service.GoalAnalysisGenerationError as e:
         raise HTTPException(
             status_code=502,
-            detail={"code": "AI_PROVIDER_ERROR", "message": str(e)},
+            detail=_api_error(ApiErrorCode.ai_provider_error, str(e)),
         ) from e
 
 
@@ -104,12 +117,12 @@ def plan_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalPlan
     except goal_service.GoalPlanNotReadyError as e:
         raise HTTPException(
             status_code=409,
-            detail={"code": _PLAN_NOT_READY["code"], "message": str(e)},
+            detail=_api_error(ApiErrorCode.goal_plan_not_ready, str(e)),
         ) from e
     except goal_service.GoalPlanGenerationError as e:
         raise HTTPException(
             status_code=502,
-            detail={"code": "AI_PROVIDER_ERROR", "message": str(e)},
+            detail=_api_error(ApiErrorCode.ai_provider_error, str(e)),
         ) from e
 
 
@@ -190,7 +203,7 @@ def create_goal_review(
     except goal_service.GoalReviewGenerationError as exc:
         raise HTTPException(
             status_code=502,
-            detail={"code": "AI_PROVIDER_ERROR", "message": str(exc)},
+            detail=_api_error(ApiErrorCode.ai_provider_error, str(exc)),
         ) from exc
 
     if review is None:
