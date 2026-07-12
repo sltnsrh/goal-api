@@ -1,19 +1,9 @@
-import os
 from datetime import date, timedelta
 
-from dotenv import load_dotenv
-from openai import OpenAI
 from pydantic import BaseModel
 
+from app.core.openai_client import client, model
 from app.schemas import GoalPlanRequest, GoalPlanResponse, Milestone
-
-load_dotenv()
-
-client = OpenAI(
-    api_key=os.getenv("OPENAI_API_KEY"),
-    timeout=20.0,
-)
-MODEL = os.getenv("OPENAI_MODEL", "gpt-5.5-mini")
 
 PLAN_SYSTEM_PROMPT = (
     "You are an execution-planning assistant. "
@@ -102,7 +92,7 @@ def generate_plan(request: GoalPlanRequest) -> GoalPlanResponse:
         ValueError: If OpenAI response parsing fails.
     """
     response = client.responses.parse(
-        model=MODEL,
+        model=model,
         input=[
             {
                 "role": "system",

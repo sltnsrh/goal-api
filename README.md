@@ -66,6 +66,7 @@ Create a goal:
 
 - FastAPI
 - Pydantic v2
+- Pydantic Settings
 - SQLAlchemy
 - SQLite
 - OpenAI API
@@ -79,6 +80,7 @@ Required:
 Optional:
 
 - `OPENAI_MODEL` - defaults to `gpt-5.5-mini`
+- `OPENAI_TIMEOUT_SECONDS` - defaults to `20`
 - `SQLITE_DATABASE_PATH` - defaults to `./data/goals.db`
 
 ## Run locally

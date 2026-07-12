@@ -1,18 +1,7 @@
 import json
-import os
 
-from dotenv import load_dotenv
-from openai import OpenAI
-
+from app.core.openai_client import client, model
 from app.schemas import GoalReviewResult
-
-load_dotenv()
-
-client = OpenAI(
-    api_key=os.getenv("OPENAI_API_KEY"),
-    timeout=20.0,
-)
-MODEL = os.getenv("OPENAI_MODEL", "gpt-5.5-mini")
 
 REVIEW_SYSTEM_PROMPT = (
     "You are a practical execution coach reviewing weekly progress toward a goal. "
@@ -34,7 +23,7 @@ def generate_review(context: dict[str, object]) -> GoalReviewResult:
         ValueError: If OpenAI response parsing fails.
     """
     response = client.responses.parse(
-        model=MODEL,
+        model=model,
         input=[
             {"role": "system", "content": REVIEW_SYSTEM_PROMPT},
             {
