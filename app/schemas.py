@@ -118,6 +118,37 @@ class GoalPlanListResponse(BaseModel):
     offset: int
 
 
+class GoalReviewRequest(BaseModel):
+    plan_id: str = Field(min_length=1)
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class GoalReviewResult(BaseModel):
+    progress_summary: str
+    main_risk: str
+    next_week_focus: str
+    recommended_weekly_hours: int = Field(ge=1, le=168)
+
+
+class GoalReviewResponse(BaseModel):
+    id: str
+    goal_id: str
+    plan_id: str
+    note: str | None = None
+    progress_summary: str
+    main_risk: str
+    next_week_focus: str
+    recommended_weekly_hours: int
+    created_at: datetime
+
+
+class GoalReviewListResponse(BaseModel):
+    items: list[GoalReviewResponse]
+    total: int
+    limit: int
+    offset: int
+
+
 class GoalUpdateRequest(BaseModel):
     goal: str | None = Field(default=None, min_length=5, max_length=500)
     deadline_months: int | None = Field(default=None, gt=0, le=120)

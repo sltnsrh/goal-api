@@ -12,6 +12,9 @@ from app.schemas import (
     GoalPlanDetailResponse,
     GoalPlanListResponse,
     GoalResponse,
+    GoalReviewListResponse,
+    GoalReviewRequest,
+    GoalReviewResponse,
     GoalUpdateRequest,
     PlanTaskResponse,
     PlanTaskUpdateRequest,
@@ -141,6 +144,42 @@ def update_plan_task(
     if task is None:
         raise HTTPException(status_code=404, detail=_PLAN_TASK_NOT_FOUND)
     return task
+
+
+@router.post("/{goal_id}/reviews", response_model=GoalReviewResponse)
+def create_goal_review(
+    goal_id: str,
+    request: GoalReviewRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> GoalReviewResponse:
+    entity = goal_service.get_goal(db, goal_id)
+    if entity is None:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+
+    try:
+        review = goal_service.create_goal_review(db, entity, request)
+    except goal_service.GoalReviewGenerationError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"code": "AI_PROVIDER_ERROR", "message": str(exc)},
+        ) from exc
+
+    if review is None:
+        raise HTTPException(status_code=404, detail=_PLAN_NOT_FOUND)
+    return review
+
+
+@router.get("/{goal_id}/reviews", response_model=GoalReviewListResponse)
+def list_goal_reviews(
+    goal_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> GoalReviewListResponse:
+    entity = goal_service.get_goal(db, goal_id)
+    if entity is None:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    return goal_service.list_goal_reviews(db, goal_id, limit, offset)
 
 
 @router.patch("/{goal_id}", response_model=GoalResponse)

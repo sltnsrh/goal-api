@@ -3,6 +3,7 @@ from datetime import date
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from openai import OpenAIError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -10,7 +11,13 @@ from sqlalchemy.pool import StaticPool
 from app.db import models  # noqa: F401
 from app.db.database import Base, get_db
 from app.main import app
-from app.schemas import GoalAnalyzeResponse, GoalPlanResponse, Milestone, RiskLevel
+from app.schemas import (
+    GoalAnalyzeResponse,
+    GoalPlanResponse,
+    GoalReviewResult,
+    Milestone,
+    RiskLevel,
+)
 
 _engine = create_engine(
     "sqlite://",
@@ -74,6 +81,13 @@ _MOCK_PLAN = GoalPlanResponse(
         "Define API schema",
         "Write first endpoint",
     ],
+)
+
+_MOCK_REVIEW = GoalReviewResult(
+    progress_summary="Good progress on backend foundations",
+    main_risk="Limited available time",
+    next_week_focus="Complete the weekly review workflow",
+    recommended_weekly_hours=5,
 )
 
 
@@ -518,3 +532,164 @@ def test_patch_goal_keeps_historical_plans(mock_analyze, mock_generate_plan):
     assert patch_response.status_code == 200
     assert plan_response.status_code == 200
     assert plan_response.json()["id"] == plan_id
+
+
+# ============================================================================
+# POST /goals/{goal_id}/reviews
+# ============================================================================
+
+@patch("app.services.goal_service.goal_reviewer.generate_review")
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_create_goal_review_persists_result_and_allows_omitted_note(
+    mock_analyze,
+    mock_generate_plan,
+    mock_generate_review,
+):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.return_value = _MOCK_PLAN
+    mock_generate_review.return_value = _MOCK_REVIEW
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+    plan_id = client.post(f"/goals/{goal_id}/plan").json()["id"]
+
+    response = client.post(f"/goals/{goal_id}/reviews", json={"plan_id": plan_id})
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["goal_id"] == goal_id
+    assert data["plan_id"] == plan_id
+    assert data["note"] is None
+    assert data["progress_summary"] == _MOCK_REVIEW.progress_summary
+    assert data["recommended_weekly_hours"] == _MOCK_REVIEW.recommended_weekly_hours
+    assert data["created_at"] is not None
+
+    db = _TestSession()
+    review = db.query(models.ReviewEntity).filter(models.ReviewEntity.id == data["id"]).first()
+    db.close()
+    assert review is not None
+    assert review.note is None
+
+
+@patch("app.services.goal_service.goal_reviewer.generate_review")
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_create_goal_review_context_includes_task_statuses_and_note(
+    mock_analyze,
+    mock_generate_plan,
+    mock_generate_review,
+):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.return_value = _MOCK_PLAN
+    mock_generate_review.return_value = _MOCK_REVIEW
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+    plan = client.post(f"/goals/{goal_id}/plan").json()
+    client.patch(
+        f"/goals/{goal_id}/plans/{plan['id']}/tasks/{plan['tasks'][0]['id']}",
+        json={"is_done": True},
+    )
+
+    response = client.post(
+        f"/goals/{goal_id}/reviews",
+        json={"plan_id": plan["id"], "note": "Limited time after work"},
+    )
+
+    assert response.status_code == 200
+    context = mock_generate_review.call_args.args[0]
+    assert context["note"] == "Limited time after work"
+    tasks = context["plan"]["tasks"]
+    assert tasks[0]["is_done"] is True
+    assert tasks[0]["completed_at"] is not None
+    assert tasks[1]["is_done"] is False
+    assert tasks[1]["completed_at"] is None
+
+
+def test_create_goal_review_returns_404_for_unknown_goal_id():
+    response = client.post(
+        "/goals/00000000-0000-0000-0000-000000000000/reviews",
+        json={"plan_id": "plan-123"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "GOAL_NOT_FOUND"
+
+
+def test_create_goal_review_returns_404_for_unknown_plan_id():
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+
+    response = client.post(
+        f"/goals/{goal_id}/reviews",
+        json={"plan_id": "00000000-0000-0000-0000-000000000000"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "GOAL_PLAN_NOT_FOUND"
+
+
+@patch("app.services.goal_service.goal_reviewer.generate_review")
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_create_goal_review_returns_502_and_does_not_persist_on_ai_error(
+    mock_analyze,
+    mock_generate_plan,
+    mock_generate_review,
+):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.return_value = _MOCK_PLAN
+    mock_generate_review.side_effect = OpenAIError("OpenAI timeout")
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+    plan_id = client.post(f"/goals/{goal_id}/plan").json()["id"]
+
+    response = client.post(f"/goals/{goal_id}/reviews", json={"plan_id": plan_id})
+
+    assert response.status_code == 502
+    assert response.json()["detail"]["code"] == "AI_PROVIDER_ERROR"
+    db = _TestSession()
+    review_count = db.query(models.ReviewEntity).filter(models.ReviewEntity.plan_id == plan_id).count()
+    db.close()
+    assert review_count == 0
+
+
+@patch("app.services.goal_service.goal_reviewer.generate_review")
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_list_goal_reviews_returns_paginated_history(
+    mock_analyze,
+    mock_generate_plan,
+    mock_generate_review,
+):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.return_value = _MOCK_PLAN
+    mock_generate_review.return_value = _MOCK_REVIEW
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+    plan_id = client.post(f"/goals/{goal_id}/plan").json()["id"]
+    client.post(f"/goals/{goal_id}/reviews", json={"plan_id": plan_id})
+    client.post(f"/goals/{goal_id}/reviews", json={"plan_id": plan_id, "note": "Second review"})
+
+    response = client.get(f"/goals/{goal_id}/reviews", params={"limit": 1, "offset": 0})
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 2
+    assert data["limit"] == 1
+    assert data["offset"] == 0
+    assert len(data["items"]) == 1
+    assert data["items"][0]["goal_id"] == goal_id
+
+
+def test_list_goal_reviews_returns_404_for_unknown_goal_id():
+    response = client.get("/goals/00000000-0000-0000-0000-000000000000/reviews")
+
+    assert response.status_code == 404
+    assert response.json()["detail"]["code"] == "GOAL_NOT_FOUND"
+
+
+def test_create_goal_review_returns_422_without_plan_id():
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+
+    response = client.post(f"/goals/{goal_id}/reviews", json={})
+
+    assert response.status_code == 422
