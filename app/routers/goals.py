@@ -70,7 +70,7 @@ def analyze_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalA
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
     try:
         return goal_service.analyze_saved_goal(db, entity)
-    except (ValueError, OSError) as e:
+    except goal_service.GoalAnalysisGenerationError as e:
         raise HTTPException(
             status_code=502,
             detail={"code": "AI_PROVIDER_ERROR", "message": str(e)},

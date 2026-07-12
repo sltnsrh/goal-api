@@ -232,7 +232,7 @@ def test_analyze_goal_returns_404_for_unknown_id():
 
 @patch("app.services.goal_service.goal_analyzer.analyze_goal")
 def test_analyze_goal_returns_502_on_ai_error(mock_analyze):
-    mock_analyze.side_effect = ValueError("OpenAI timeout")
+    mock_analyze.side_effect = OpenAIError("OpenAI timeout")
     goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
     response = client.post(f"/goals/{goal_id}/analyze")
     assert response.status_code == 502
@@ -267,6 +267,20 @@ def test_plan_goal_returns_409_when_goal_is_not_feasible(mock_analyze):
 
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "GOAL_PLAN_NOT_READY"
+
+
+@patch("app.services.goal_service.goal_planner.generate_plan")
+@patch("app.services.goal_service.goal_analyzer.analyze_goal")
+def test_plan_goal_returns_502_on_ai_error(mock_analyze, mock_generate_plan):
+    mock_analyze.return_value = _MOCK_ANALYSIS
+    mock_generate_plan.side_effect = OpenAIError("OpenAI timeout")
+    goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
+    client.post(f"/goals/{goal_id}/analyze")
+
+    response = client.post(f"/goals/{goal_id}/plan")
+
+    assert response.status_code == 502
+    assert response.json()["detail"]["code"] == "AI_PROVIDER_ERROR"
 
 
 @patch("app.services.goal_service.goal_planner.generate_plan")

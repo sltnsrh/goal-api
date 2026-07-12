@@ -33,6 +33,10 @@ class GoalPlanNotReadyError(ValueError):
     pass
 
 
+class GoalAnalysisGenerationError(ValueError):
+    pass
+
+
 class GoalPlanGenerationError(ValueError):
     pass
 
@@ -95,7 +99,11 @@ def analyze_saved_goal(db: Session, goal: GoalEntity) -> GoalAnalyzeResponse:
         current_level=goal.current_level,
     )
 
-    analysis = goal_analyzer.analyze_goal(request)
+    try:
+        analysis = goal_analyzer.analyze_goal(request)
+    except (OpenAIError, ValueError) as exc:
+        raise GoalAnalysisGenerationError("Failed to generate goal analysis") from exc
+
     goal_repository.save_analysis(db, goal, analysis.model_dump_json())
     return analysis
 
@@ -160,8 +168,8 @@ def generate_goal_plan(db: Session, goal: GoalEntity) -> GoalPlanDetailResponse:
 
     try:
         generated_plan = goal_planner.generate_plan(request)
-    except ValueError as exc:
-        raise GoalPlanGenerationError("Failed to parse generated plan response") from exc
+    except (OpenAIError, ValueError) as exc:
+        raise GoalPlanGenerationError("Failed to generate goal plan") from exc
 
     plan_entity = PlanEntity(
         id=str(uuid.uuid4()),
