@@ -91,6 +91,15 @@ _MOCK_REVIEW = GoalReviewResult(
 )
 
 
+def test_openapi_documents_error_responses():
+    schema = app.openapi()
+    responses = schema["paths"]["/goals/{goal_id}/plan"]["post"]["responses"]
+
+    for status_code in ("404", "409", "502"):
+        error_schema = responses[status_code]["content"]["application/json"]["schema"]
+        assert error_schema == {"$ref": "#/components/schemas/ApiErrorResponse"}
+
+
 # ============================================================================
 # POST /goals
 # ============================================================================

@@ -15,6 +15,15 @@ class AnalysisStatus(str, Enum):
     analyzed = "analyzed"
 
 
+class ApiErrorDetail(BaseModel):
+    code: str
+    message: str
+
+
+class ApiErrorResponse(BaseModel):
+    detail: ApiErrorDetail
+
+
 class Milestone(BaseModel):
     title: str
     start_date: date

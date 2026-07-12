@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.schemas import (
+    ApiErrorResponse,
     GoalAnalyzeResponse,
     GoalCreateRequest,
     GoalDetailResponse,
@@ -27,6 +28,10 @@ _NOT_FOUND = {"code": "GOAL_NOT_FOUND", "message": "Goal not found"}
 _PLAN_NOT_FOUND = {"code": "GOAL_PLAN_NOT_FOUND", "message": "Goal plan not found"}
 _PLAN_NOT_READY = {"code": "GOAL_PLAN_NOT_READY", "message": "Goal must be analyzed and feasible before planning"}
 _PLAN_TASK_NOT_FOUND = {"code": "GOAL_PLAN_TASK_NOT_FOUND", "message": "Goal plan task not found"}
+
+_NOT_FOUND_RESPONSE = {404: {"model": ApiErrorResponse, "description": "Resource not found"}}
+_PLAN_NOT_READY_RESPONSE = {409: {"model": ApiErrorResponse, "description": "Goal plan is not ready"}}
+_AI_PROVIDER_ERROR_RESPONSE = {502: {"model": ApiErrorResponse, "description": "AI provider error"}}
 
 
 @router.post("", response_model=GoalResponse, status_code=201)
@@ -55,7 +60,7 @@ def list_goals(
     )
 
 
-@router.get("/{goal_id}", response_model=GoalDetailResponse)
+@router.get("/{goal_id}", response_model=GoalDetailResponse, responses=_NOT_FOUND_RESPONSE)
 def get_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalDetailResponse:
     entity = goal_service.get_goal(db, goal_id)
     if entity is None:
@@ -63,7 +68,11 @@ def get_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalDetai
     return goal_service.build_goal_detail_response(entity)
 
 
-@router.post("/{goal_id}/analyze", response_model=GoalAnalyzeResponse)
+@router.post(
+    "/{goal_id}/analyze",
+    response_model=GoalAnalyzeResponse,
+    responses={**_NOT_FOUND_RESPONSE, **_AI_PROVIDER_ERROR_RESPONSE},
+)
 def analyze_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalAnalyzeResponse:
     entity = goal_service.get_goal(db, goal_id)
     if entity is None:
@@ -77,7 +86,15 @@ def analyze_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalA
         ) from e
 
 
-@router.post("/{goal_id}/plan", response_model=GoalPlanDetailResponse)
+@router.post(
+    "/{goal_id}/plan",
+    response_model=GoalPlanDetailResponse,
+    responses={
+        **_NOT_FOUND_RESPONSE,
+        **_PLAN_NOT_READY_RESPONSE,
+        **_AI_PROVIDER_ERROR_RESPONSE,
+    },
+)
 def plan_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalPlanDetailResponse:
     entity = goal_service.get_goal(db, goal_id)
     if entity is None:
@@ -96,7 +113,7 @@ def plan_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalPlan
         ) from e
 
 
-@router.get("/{goal_id}/plans", response_model=GoalPlanListResponse)
+@router.get("/{goal_id}/plans", response_model=GoalPlanListResponse, responses=_NOT_FOUND_RESPONSE)
 def list_goal_plans(
     goal_id: str,
     db: Annotated[Session, Depends(get_db)],
@@ -109,7 +126,11 @@ def list_goal_plans(
     return goal_service.list_goal_plans(db, goal_id, limit, offset)
 
 
-@router.get("/{goal_id}/plans/{plan_id}", response_model=GoalPlanDetailResponse)
+@router.get(
+    "/{goal_id}/plans/{plan_id}",
+    response_model=GoalPlanDetailResponse,
+    responses=_NOT_FOUND_RESPONSE,
+)
 def get_goal_plan(
     goal_id: str,
     plan_id: str,
@@ -125,7 +146,11 @@ def get_goal_plan(
     return plan
 
 
-@router.patch("/{goal_id}/plans/{plan_id}/tasks/{task_id}", response_model=PlanTaskResponse)
+@router.patch(
+    "/{goal_id}/plans/{plan_id}/tasks/{task_id}",
+    response_model=PlanTaskResponse,
+    responses=_NOT_FOUND_RESPONSE,
+)
 def update_plan_task(
     goal_id: str,
     plan_id: str,
@@ -146,7 +171,11 @@ def update_plan_task(
     return task
 
 
-@router.post("/{goal_id}/reviews", response_model=GoalReviewResponse)
+@router.post(
+    "/{goal_id}/reviews",
+    response_model=GoalReviewResponse,
+    responses={**_NOT_FOUND_RESPONSE, **_AI_PROVIDER_ERROR_RESPONSE},
+)
 def create_goal_review(
     goal_id: str,
     request: GoalReviewRequest,
@@ -169,7 +198,11 @@ def create_goal_review(
     return review
 
 
-@router.get("/{goal_id}/reviews", response_model=GoalReviewListResponse)
+@router.get(
+    "/{goal_id}/reviews",
+    response_model=GoalReviewListResponse,
+    responses=_NOT_FOUND_RESPONSE,
+)
 def list_goal_reviews(
     goal_id: str,
     db: Annotated[Session, Depends(get_db)],
@@ -182,7 +215,7 @@ def list_goal_reviews(
     return goal_service.list_goal_reviews(db, goal_id, limit, offset)
 
 
-@router.patch("/{goal_id}", response_model=GoalResponse)
+@router.patch("/{goal_id}", response_model=GoalResponse, responses=_NOT_FOUND_RESPONSE)
 def update_goal(
     goal_id: str,
     request: GoalUpdateRequest,
