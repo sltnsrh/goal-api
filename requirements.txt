@@ -17,6 +17,7 @@ openai==2.38.0
 packaging==26.2
 pluggy==1.6.0
 pydantic==2.13.4
+pydantic-settings==2.14.2
 pydantic_core==2.46.4
 Pygments==2.20.0
 pytest==9.0.3

@@ -51,3 +51,15 @@ class PlanTaskEntity(Base):
     created_at = Column(DateTime, server_default=func.now())
 
     plan = relationship("PlanEntity", back_populates="tasks")
+
+
+class ReviewEntity(Base):
+    __tablename__ = "reviews"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    goal_id = Column(String, ForeignKey("goals.id"), nullable=False, index=True)
+    plan_id = Column(String, ForeignKey("plans.id"), nullable=False, index=True)
+    note = Column(Text, nullable=True)
+    review_result_json = Column(Text, nullable=False)
+    input_snapshot_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, server_default=func.now())

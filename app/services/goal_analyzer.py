@@ -1,17 +1,6 @@
-import os
-
-from dotenv import load_dotenv
-from openai import OpenAI
-
+from app.core.openai_client import client, model
 from app.schemas import GoalAnalyzeRequest, GoalAnalyzeResponse
 
-load_dotenv()
-
-client = OpenAI(
-    api_key=os.getenv("OPENAI_API_KEY"),
-    timeout=20.0,
-)
-MODEL = os.getenv("OPENAI_MODEL", "gpt-5.5-mini")
 
 def analyze_goal(request: GoalAnalyzeRequest) -> GoalAnalyzeResponse:
     """Analyze a goal using OpenAI and return structured analysis.
@@ -26,7 +15,7 @@ def analyze_goal(request: GoalAnalyzeRequest) -> GoalAnalyzeResponse:
         ValueError: If OpenAI response parsing fails.
     """
     response = client.responses.parse(
-        model=MODEL,
+        model=model,
         input=[
             {
                 "role": "system",

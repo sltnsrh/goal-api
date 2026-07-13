@@ -22,6 +22,7 @@ Goal OS API is a learning project focused on production-style AI integration pat
 - Update a goal with `PATCH`
 - Generate a plan only after a feasible analysis
 - Store generated plan history with checkable next-week tasks
+- Review weekly progress using plan task completion and optional user context
 
 ## API flow
 
@@ -30,7 +31,8 @@ Goal OS API is a learning project focused on production-style AI integration pat
 3. `PATCH /goals/{goal_id}` if the goal changes
 4. `POST /goals/{goal_id}/analyze` again
 5. `POST /goals/{goal_id}/plan`
-6. `GET /goals/{goal_id}/plans`
+6. `PATCH /goals/{goal_id}/plans/{plan_id}/tasks/{task_id}`
+7. `POST /goals/{goal_id}/reviews`
 
 ## Example
 
@@ -57,11 +59,27 @@ Create a goal:
 - `GET /goals/{goal_id}/plans`
 - `GET /goals/{goal_id}/plans/{plan_id}`
 - `PATCH /goals/{goal_id}/plans/{plan_id}/tasks/{task_id}`
+- `POST /goals/{goal_id}/reviews`
+- `GET /goals/{goal_id}/reviews`
+
+## Error Responses
+
+Error responses use a stable code and a human-readable message. Available responses are documented in OpenAPI.
+
+```json
+{
+  "detail": {
+    "code": "GOAL_PLAN_NOT_READY",
+    "message": "Goal analysis indicates the goal is not feasible"
+  }
+}
+```
 
 ## Tech stack
 
 - FastAPI
 - Pydantic v2
+- Pydantic Settings
 - SQLAlchemy
 - SQLite
 - OpenAI API
@@ -75,6 +93,7 @@ Required:
 Optional:
 
 - `OPENAI_MODEL` - defaults to `gpt-5.5-mini`
+- `OPENAI_TIMEOUT_SECONDS` - defaults to `20`
 - `SQLITE_DATABASE_PATH` - defaults to `./data/goals.db`
 
 ## Run locally
@@ -140,11 +159,13 @@ Implemented:
 - Plan history persistence
 - Checkable plan tasks
 - Plan task completion
+- Weekly reviews
+- Centralized settings and OpenAI client
+- Typed and documented API error responses
 - Test coverage
 
 Planned:
 
-- Weekly reviews
 - PostgreSQL
 - Docker
 - CI/CD

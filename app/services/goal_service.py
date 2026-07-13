@@ -1,10 +1,11 @@
 import json
 import uuid
 
+from openai import OpenAIError
 from sqlalchemy.orm import Session
 
-from app.db.models import GoalEntity, PlanEntity, PlanTaskEntity
-from app.repositories import goal_repository, plan_repository
+from app.db.models import GoalEntity, PlanEntity, PlanTaskEntity, ReviewEntity
+from app.repositories import goal_repository, plan_repository, review_repository
 from app.schemas import (
     AnalysisStatus,
     GoalAnalyzeRequest,
@@ -14,19 +15,33 @@ from app.schemas import (
     GoalPlanDetailResponse,
     GoalPlanListResponse,
     GoalPlanRequest,
+    GoalReviewListResponse,
+    GoalReviewRequest,
+    GoalReviewResponse,
+    GoalReviewResult,
     GoalUpdateRequest,
     Milestone,
     PlanTaskResponse,
     PlanTaskUpdateRequest,
 )
-from app.services import goal_analyzer, goal_planner
+from app.services import goal_analyzer, goal_planner, goal_reviewer
+
+_MAX_PREVIOUS_REVIEWS = 3
 
 
 class GoalPlanNotReadyError(ValueError):
     pass
 
 
+class GoalAnalysisGenerationError(ValueError):
+    pass
+
+
 class GoalPlanGenerationError(ValueError):
+    pass
+
+
+class GoalReviewGenerationError(ValueError):
     pass
 
 
@@ -84,7 +99,11 @@ def analyze_saved_goal(db: Session, goal: GoalEntity) -> GoalAnalyzeResponse:
         current_level=goal.current_level,
     )
 
-    analysis = goal_analyzer.analyze_goal(request)
+    try:
+        analysis = goal_analyzer.analyze_goal(request)
+    except (OpenAIError, ValueError) as exc:
+        raise GoalAnalysisGenerationError("Failed to generate goal analysis") from exc
+
     goal_repository.save_analysis(db, goal, analysis.model_dump_json())
     return analysis
 
@@ -149,8 +168,8 @@ def generate_goal_plan(db: Session, goal: GoalEntity) -> GoalPlanDetailResponse:
 
     try:
         generated_plan = goal_planner.generate_plan(request)
-    except ValueError as exc:
-        raise GoalPlanGenerationError("Failed to parse generated plan response") from exc
+    except (OpenAIError, ValueError) as exc:
+        raise GoalPlanGenerationError("Failed to generate goal plan") from exc
 
     plan_entity = PlanEntity(
         id=str(uuid.uuid4()),
@@ -208,3 +227,105 @@ def update_plan_task(
     if task is None:
         return None
     return PlanTaskResponse.model_validate(task)
+
+
+def _build_review_input_snapshot(
+    goal: GoalEntity,
+    plan: PlanEntity,
+    request: GoalReviewRequest,
+    previous_reviews: list[ReviewEntity],
+) -> dict[str, object]:
+    return {
+        "goal": {
+            "goal": goal.goal,
+            "deadline_months": goal.deadline_months,
+            "weekly_hours": goal.weekly_hours,
+            "current_level": goal.current_level,
+        },
+        "plan": {
+            "id": plan.id,
+            "current_phase": plan.current_phase,
+            "input_snapshot": json.loads(plan.input_snapshot_json),
+            "milestones": json.loads(plan.milestones_json),
+            "tasks": [
+                {
+                    "title": task.title,
+                    "position": task.position,
+                    "is_done": task.is_done,
+                    "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+                }
+                for task in plan.tasks
+            ],
+        },
+        "note": request.note,
+        "previous_reviews": [
+            {
+                "created_at": review.created_at.isoformat(),
+                "note": review.note,
+                "result": json.loads(review.review_result_json),
+            }
+            for review in previous_reviews
+        ],
+    }
+
+
+def build_goal_review_response(review: ReviewEntity) -> GoalReviewResponse:
+    result = GoalReviewResult.model_validate_json(review.review_result_json)
+    return GoalReviewResponse(
+        id=review.id,
+        goal_id=review.goal_id,
+        plan_id=review.plan_id,
+        note=review.note,
+        progress_summary=result.progress_summary,
+        main_risk=result.main_risk,
+        next_week_focus=result.next_week_focus,
+        recommended_weekly_hours=result.recommended_weekly_hours,
+        created_at=review.created_at,
+    )
+
+
+def create_goal_review(
+    db: Session,
+    goal: GoalEntity,
+    request: GoalReviewRequest,
+) -> GoalReviewResponse | None:
+    plan = plan_repository.get_plan_for_goal(db, goal.id, request.plan_id)
+    if plan is None:
+        return None
+
+    previous_reviews = review_repository.list_recent_reviews(
+        db,
+        goal.id,
+        limit=_MAX_PREVIOUS_REVIEWS,
+    )
+    input_snapshot = _build_review_input_snapshot(goal, plan, request, previous_reviews)
+    try:
+        result = goal_reviewer.generate_review(input_snapshot)
+    except (OpenAIError, ValueError) as exc:
+        raise GoalReviewGenerationError("Failed to generate goal review") from exc
+
+    review = ReviewEntity(
+        id=str(uuid.uuid4()),
+        goal_id=goal.id,
+        plan_id=plan.id,
+        note=request.note,
+        review_result_json=result.model_dump_json(),
+        input_snapshot_json=json.dumps(input_snapshot),
+    )
+    persisted_review = review_repository.create_review(db, review)
+    return build_goal_review_response(persisted_review)
+
+
+def list_goal_reviews(
+    db: Session,
+    goal_id: str,
+    limit: int,
+    offset: int,
+) -> GoalReviewListResponse:
+    items, total = review_repository.list_reviews_by_goal(db, goal_id, limit, offset)
+    return GoalReviewListResponse(
+        items=[build_goal_review_response(item) for item in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )

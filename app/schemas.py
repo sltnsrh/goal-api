@@ -15,6 +15,23 @@ class AnalysisStatus(str, Enum):
     analyzed = "analyzed"
 
 
+class ApiErrorCode(str, Enum):
+    goal_not_found = "GOAL_NOT_FOUND"
+    goal_plan_not_found = "GOAL_PLAN_NOT_FOUND"
+    goal_plan_not_ready = "GOAL_PLAN_NOT_READY"
+    goal_plan_task_not_found = "GOAL_PLAN_TASK_NOT_FOUND"
+    ai_provider_error = "AI_PROVIDER_ERROR"
+
+
+class ApiErrorDetail(BaseModel):
+    code: ApiErrorCode
+    message: str
+
+
+class ApiErrorResponse(BaseModel):
+    detail: ApiErrorDetail
+
+
 class Milestone(BaseModel):
     title: str
     start_date: date
@@ -113,6 +130,37 @@ class GoalPlanDetailResponse(BaseModel):
 
 class GoalPlanListResponse(BaseModel):
     items: list[GoalPlanDetailResponse]
+    total: int
+    limit: int
+    offset: int
+
+
+class GoalReviewRequest(BaseModel):
+    plan_id: str = Field(min_length=1)
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class GoalReviewResult(BaseModel):
+    progress_summary: str
+    main_risk: str
+    next_week_focus: str
+    recommended_weekly_hours: int = Field(ge=1, le=168)
+
+
+class GoalReviewResponse(BaseModel):
+    id: str
+    goal_id: str
+    plan_id: str
+    note: str | None = None
+    progress_summary: str
+    main_risk: str
+    next_week_focus: str
+    recommended_weekly_hours: int
+    created_at: datetime
+
+
+class GoalReviewListResponse(BaseModel):
+    items: list[GoalReviewResponse]
     total: int
     limit: int
     offset: int

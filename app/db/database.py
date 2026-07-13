@@ -1,10 +1,11 @@
-import os
 from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-SQLITE_DATABASE_PATH = Path(os.getenv("SQLITE_DATABASE_PATH", "./data/goals.db")).expanduser()
+from app.core.config import settings
+
+SQLITE_DATABASE_PATH = Path(settings.sqlite_database_path).expanduser()
 SQLITE_DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 SQLALCHEMY_DATABASE_URL = f"sqlite:///{SQLITE_DATABASE_PATH}"
