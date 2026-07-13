@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   quality:
+    name: Quality checks
     runs-on: ubuntu-latest
     env:
       OPENAI_API_KEY: ci-test-key
