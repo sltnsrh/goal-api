@@ -10,6 +10,8 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    env:
+      OPENAI_API_KEY: ci-test-key
 
     steps:
       - name: Check out repository
