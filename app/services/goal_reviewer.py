@@ -1,5 +1,6 @@
 import json
 
+from app.core.logging import log_ai_call
 from app.core.openai_client import client, model
 from app.schemas import GoalReviewResult
 
@@ -22,21 +23,22 @@ def generate_review(context: dict[str, object]) -> GoalReviewResult:
     Raises:
         ValueError: If OpenAI response parsing fails.
     """
-    response = client.responses.parse(
-        model=model,
-        input=[
-            {"role": "system", "content": REVIEW_SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": (
-                    "Review the following weekly progress context and recommend a focused next week.\n\n"
-                    f"{json.dumps(context, ensure_ascii=False)}"
-                ),
-            },
-        ],
-        text_format=GoalReviewResult,
-    )
+    with log_ai_call(operation="review", model=model):
+        response = client.responses.parse(
+            model=model,
+            input=[
+                {"role": "system", "content": REVIEW_SYSTEM_PROMPT},
+                {
+                    "role": "user",
+                    "content": (
+                        "Review the following weekly progress context and recommend a focused next week.\n\n"
+                        f"{json.dumps(context, ensure_ascii=False)}"
+                    ),
+                },
+            ],
+            text_format=GoalReviewResult,
+        )
 
-    if response.output_parsed is None:
-        raise ValueError("Failed to parse goal review response")
-    return response.output_parsed
+        if response.output_parsed is None:
+            raise ValueError("Failed to parse goal review response")
+        return response.output_parsed
