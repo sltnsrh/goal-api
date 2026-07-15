@@ -25,7 +25,7 @@ class PlanEntity(Base):
     __tablename__ = "plans"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    goal_id = Column(String, ForeignKey("goals.id"), nullable=False, index=True)
+    goal_id = Column(String, ForeignKey("goals.id", ondelete="CASCADE"), nullable=False, index=True)
     current_phase = Column(String(500), nullable=False)
     milestones_json = Column(Text, nullable=False)
     input_snapshot_json = Column(Text, nullable=False)
@@ -43,7 +43,7 @@ class PlanTaskEntity(Base):
     __tablename__ = "plan_tasks"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    plan_id = Column(String, ForeignKey("plans.id"), nullable=False, index=True)
+    plan_id = Column(String, ForeignKey("plans.id", ondelete="CASCADE"), nullable=False, index=True)
     title = Column(String(500), nullable=False)
     position = Column(Integer, nullable=False)
     is_done = Column(Boolean, nullable=False, default=False, server_default=text("0"))
@@ -57,8 +57,8 @@ class ReviewEntity(Base):
     __tablename__ = "reviews"
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    goal_id = Column(String, ForeignKey("goals.id"), nullable=False, index=True)
-    plan_id = Column(String, ForeignKey("plans.id"), nullable=False, index=True)
+    goal_id = Column(String, ForeignKey("goals.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_id = Column(String, ForeignKey("plans.id", ondelete="CASCADE"), nullable=False, index=True)
     note = Column(Text, nullable=True)
     review_result_json = Column(Text, nullable=False)
     input_snapshot_json = Column(Text, nullable=False)

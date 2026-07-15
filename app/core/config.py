@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-5.5-mini"
     openai_timeout_seconds: float = 20.0
     sqlite_database_path: Path = Path("./data/goals.db")
+    log_level: str = "INFO"
 
 
 @lru_cache

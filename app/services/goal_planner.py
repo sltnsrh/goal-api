@@ -2,6 +2,7 @@ from datetime import date, timedelta
 
 from pydantic import BaseModel
 
+from app.core.logging import log_ai_call
 from app.core.openai_client import client, model
 from app.schemas import GoalPlanRequest, GoalPlanResponse, Milestone
 
@@ -91,25 +92,27 @@ def generate_plan(request: GoalPlanRequest) -> GoalPlanResponse:
     Raises:
         ValueError: If OpenAI response parsing fails.
     """
-    response = client.responses.parse(
-        model=model,
-        input=[
-            {
-                "role": "system",
-                "content": PLAN_SYSTEM_PROMPT,
-            },
-            {
-                "role": "user",
-                "content": _build_user_prompt(request),
-            },
-        ],
-        text_format=_GoalPlanRaw,
-    )
+    with log_ai_call(operation="plan", model=model):
+        response = client.responses.parse(
+            model=model,
+            input=[
+                {
+                    "role": "system",
+                    "content": PLAN_SYSTEM_PROMPT,
+                },
+                {
+                    "role": "user",
+                    "content": _build_user_prompt(request),
+                },
+            ],
+            text_format=_GoalPlanRaw,
+        )
 
-    if response.output_parsed is None:
-        raise ValueError("Failed to parse generated plan response")
+        if response.output_parsed is None:
+            raise ValueError("Failed to parse generated plan response")
 
-    raw = response.output_parsed
+        raw = response.output_parsed
+
     milestones = [
         Milestone(
             title=m.title,
