@@ -4,12 +4,8 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from openai import OpenAIError
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.db import models  # noqa: F401
-from app.db.database import Base, get_db
 from app.main import app
 from app.schemas import (
     GoalAnalyzeResponse,
@@ -18,25 +14,8 @@ from app.schemas import (
     Milestone,
     RiskLevel,
 )
+from app.tests.conftest import TestSessionLocal
 
-_engine = create_engine(
-    "sqlite://",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
-_TestSession = sessionmaker(autocommit=False, autoflush=False, bind=_engine)
-
-
-def _get_test_db():
-    db = _TestSession()
-    try:
-        yield db
-    finally:
-        db.close()
-
-
-Base.metadata.create_all(bind=_engine)
-app.dependency_overrides[get_db] = _get_test_db
 client = TestClient(app)
 
 _VALID_PAYLOAD = {
@@ -219,7 +198,7 @@ def test_analyze_saved_goal_persists_analysis(mock_analyze):
     mock_analyze.return_value = _MOCK_ANALYSIS
     goal_id = client.post("/goals", json=_VALID_PAYLOAD).json()["id"]
     client.post(f"/goals/{goal_id}/analyze")
-    db = _TestSession()
+    db = TestSessionLocal()
     entity = db.query(models.GoalEntity).filter(models.GoalEntity.id == goal_id).first()
     db.close()
     assert entity.analysis_json is not None
@@ -325,7 +304,7 @@ def test_plan_goal_returns_200_and_persists_plan(mock_analyze, mock_generate_pla
     assert [task["is_done"] for task in data["tasks"]] == [False, False, False]
     assert [task["completed_at"] for task in data["tasks"]] == [None, None, None]
 
-    db = _TestSession()
+    db = TestSessionLocal()
     persisted_plan = (
         db.query(models.PlanEntity)
         .filter(models.PlanEntity.id == data["id"], models.PlanEntity.goal_id == goal_id)
@@ -543,7 +522,7 @@ def test_patch_goal_clears_previous_analysis(mock_analyze):
     assert get_response.json()["analysis_status"] == "not_analyzed"
     assert get_response.json()["analysis_updated_at"] is None
     assert get_response.json()["analysis"] is None
-    db = _TestSession()
+    db = TestSessionLocal()
     entity = db.query(models.GoalEntity).filter(models.GoalEntity.id == goal_id).first()
     db.close()
     assert entity.analysis_json is None  # type: ignore[assignment] 
@@ -596,7 +575,7 @@ def test_create_goal_review_persists_result_and_allows_omitted_note(
     assert data["recommended_weekly_hours"] == _MOCK_REVIEW.recommended_weekly_hours
     assert data["created_at"] is not None
 
-    db = _TestSession()
+    db = TestSessionLocal()
     review = db.query(models.ReviewEntity).filter(models.ReviewEntity.id == data["id"]).first()
     db.close()
     assert review is not None
@@ -678,7 +657,7 @@ def test_create_goal_review_returns_502_and_does_not_persist_on_ai_error(
 
     assert response.status_code == 502
     assert response.json()["detail"]["code"] == "AI_PROVIDER_ERROR"
-    db = _TestSession()
+    db = TestSessionLocal()
     review_count = db.query(models.ReviewEntity).filter(models.ReviewEntity.plan_id == plan_id).count()
     db.close()
     assert review_count == 0

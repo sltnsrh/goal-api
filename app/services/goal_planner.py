@@ -112,7 +112,7 @@ def generate_plan(request: GoalPlanRequest) -> GoalPlanResponse:
             raise ValueError("Failed to parse generated plan response")
 
         raw = response.output_parsed
-        
+
     milestones = [
         Milestone(
             title=m.title,
