@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from unittest.mock import patch
 
 import pytest
@@ -216,6 +217,10 @@ def test_all_logs_are_valid_json(capturing_logs):
             parsed = json.loads(log_line)
             assert "timestamp" in parsed
             assert "level" in parsed
-            assert "message" in parsed
+            assert "event" in parsed
+            assert re.fullmatch(
+                r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+00:00",
+                parsed["timestamp"],
+            )
         except json.JSONDecodeError as e:
             pytest.fail(f"Log line is not valid JSON: {log_line}\nError: {e}")

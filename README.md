@@ -86,12 +86,12 @@ Two record types are emitted:
 - `http_request` — one per request: `method`, `path` (no query string), `status_code`, `duration_ms`, `request_id`, and `error_type` when the request ended in an unhandled exception.
 - `ai_call` — one per OpenAI call (`analyze` / `plan` / `review`): `operation`, `model`, `duration_ms`, `success`, `error_type`.
 
-All records share `timestamp` (UTC), `level`, and `request_id`.
+All records share `timestamp` (UTC), `level`, `event`, and `request_id`.
 
 Never logged: the OpenAI API key, goal text or prompts, OpenAI response content, or exception messages (`str(exc)`) — only the exception type name (e.g. `"OpenAIError"`) is recorded, since exception messages can echo back request content.
 
 ```json
-{"timestamp": "2026-07-15T15:47:18.594410+00:00", "level": "INFO", "message": "http_request", "event": "http_request", "method": "GET", "path": "/goals/some-id", "status_code": 500, "duration_ms": 1.37, "error_type": "RuntimeError", "request_id": "082a353a9fd04ef394150fec810af72a"}
+{"timestamp": "2026-07-15T15:47:18.594+00:00", "level": "INFO", "event": "http_request", "method": "GET", "path": "/goals/some-id", "status_code": 500, "duration_ms": 1.37, "error_type": "RuntimeError", "request_id": "082a353a9fd04ef394150fec810af72a"}
 ```
 
 ## Tech stack
