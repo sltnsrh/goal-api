@@ -124,6 +124,33 @@ uvicorn app.main:app --reload
 
 The database file is created automatically if it does not exist.
 
+## Run with Docker
+
+Build the image:
+
+```bash
+docker build -t goal-api .
+```
+
+Run the API with a named volume for persistent SQLite data:
+
+```bash
+docker run --rm --name goal-api \
+  -p 8000:8000 \
+  --env-file .env \
+  -v goal-api-data:/app/data \
+  goal-api
+```
+
+Verify the container:
+
+```bash
+curl http://localhost:8000/health
+```
+
+The image runs Uvicorn without auto-reload and does not include `.env` or local SQLite data.
+`goal-api-data` persists `/app/data/goals.db` across container restarts.
+
 ## Tests
 
 ```bash
@@ -184,13 +211,14 @@ Implemented:
 - Typed and documented API error responses
 - Structured JSON logging with request correlation IDs
 - Test coverage
+- Docker runtime image configuration with persistent SQLite volume (runtime verification pending)
 
 Planned:
 
+- Alembic migrations
 - PostgreSQL
-- Docker
-- CI/CD
-- Cloud Run deployment
+- Database readiness health check
+- Rate limiting for AI endpoints
 
 ## Notes
 
