@@ -2,17 +2,6 @@
 
 Goal OS API is a FastAPI backend for goal tracking and AI-assisted planning, built around structured outputs, clean service boundaries, and persistence.
 
-## Why this project exists
-
-Goal OS API is a learning project focused on production-style AI integration patterns:
-
-- FastAPI
-- Structured Outputs
-- OpenAI SDK
-- Resource-based REST APIs
-- Persistence
-- AI workflow orchestration
-
 ## What it does
 
 - Create goals
@@ -101,6 +90,7 @@ Never logged: the OpenAI API key, goal text or prompts, OpenAI response content,
 - Pydantic Settings
 - SQLAlchemy
 - SQLite
+- Alembic
 - OpenAI API
 
 ## Environment
@@ -119,10 +109,30 @@ Optional:
 ## Run locally
 
 ```bash
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-The database file is created automatically if it does not exist.
+Alembic creates and updates the database schema.
+
+For a one-time clean baseline migration, delete the disposable local database first:
+
+```bash
+rm -f data/goals.db
+alembic upgrade head
+```
+
+This deletes all local goals, plans, tasks, and reviews. Databases created before Alembic was
+added are not preserved because their constraints may differ from the baseline migration.
+`alembic stamp head` is appropriate only after independently verifying that an existing schema
+fully matches the baseline; that adoption path is not supported here.
+
+Create a revision after a model change, review its generated operations, then apply it:
+
+```bash
+alembic revision --autogenerate -m "describe schema change"
+alembic upgrade head
+```
 
 ## Run with Docker
 
@@ -132,7 +142,16 @@ Build the image:
 docker build -t goal-api .
 ```
 
-Run the API with a named volume for persistent SQLite data:
+Apply migrations to the named volume before starting the API:
+
+```bash
+docker run --rm \
+  --env-file .env \
+  -v goal-api-data:/app/data \
+  goal-api alembic upgrade head
+```
+
+Run the API with the same named volume:
 
 ```bash
 docker run --rm --name goal-api \
@@ -160,7 +179,7 @@ pytest -q
 ## Quality checks
 
 ```bash
-ruff check app
+ruff check app alembic
 pytest -q
 ```
 
@@ -211,14 +230,8 @@ Implemented:
 - Typed and documented API error responses
 - Structured JSON logging with request correlation IDs
 - Test coverage
-- Docker runtime image configuration with persistent SQLite volume (runtime verification pending)
-
-Planned:
-
-- Alembic migrations
-- PostgreSQL
-- Database readiness health check
-- Rate limiting for AI endpoints
+- Docker runtime image configuration with verified persistent SQLite volume
+- Alembic baseline migration for the current SQLite schema
 
 ## Notes
 
