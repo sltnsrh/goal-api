@@ -3,5 +3,5 @@ set -e
 
 ROOT="$(git rev-parse --show-toplevel)"
 
-"$ROOT/.venv/bin/ruff" check app
+"$ROOT/.venv/bin/ruff" check app alembic
 "$ROOT/.venv/bin/python" -m pytest -q

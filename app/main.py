@@ -1,5 +1,3 @@
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse, Response
@@ -7,19 +5,11 @@ from starlette.responses import PlainTextResponse, Response
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.core.middleware import RequestLoggingMiddleware
-from app.db.database import init_db
 from app.routers.goals import router as goals_router
 
 configure_logging(settings.log_level)
 
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    init_db()
-    yield
-
-
-app = FastAPI(title="Goal OS API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Goal OS API", version="0.1.0")
 app.add_middleware(RequestLoggingMiddleware)
 app.include_router(goals_router)
 

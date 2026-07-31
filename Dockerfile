@@ -10,6 +10,8 @@ RUN groupadd --system app && useradd --system --gid app --create-home app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+COPY alembic.ini .
+COPY alembic ./alembic
 COPY app ./app
 
 RUN mkdir -p /app/data && chown -R app:app /app
