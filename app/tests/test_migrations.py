@@ -9,14 +9,16 @@ from alembic import command
 from alembic.config import Config
 
 POSTGRES_TEST_DATABASE_URL = os.getenv("POSTGRES_TEST_DATABASE_URL")
+BASELINE_REVISION = "e25a5ea496ca"
+CURRENT_REVISION = "6b2d8f4a1c73"
 
 
-def _upgrade_head(engine) -> None:
+def _upgrade(engine, revision: str = "head") -> None:
     config = Config("alembic.ini")
 
     with engine.begin() as connection:
         config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+        command.upgrade(config, revision)
 
 
 def _assert_current_schema(engine) -> None:
@@ -55,13 +57,56 @@ def _assert_current_schema(engine) -> None:
         assert {foreign_key["options"].get("ondelete") for foreign_key in foreign_keys} == {
             "CASCADE"
         }
+    _assert_is_done_server_default(engine)
+
+
+def _assert_is_done_server_default(engine) -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO goals "
+                "(id, goal, deadline_months, weekly_hours, current_level) "
+                "VALUES ('goal-id', 'Build a reliable API', 12, 10, 'Backend developer')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO plans "
+                "(id, goal_id, current_phase, milestones_json, input_snapshot_json) "
+                "VALUES ('plan-id', 'goal-id', 'Foundation', '[]', '{}')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO plan_tasks (id, plan_id, title, position) "
+                "VALUES ('task-id', 'plan-id', 'Configure migrations', 1)"
+            )
+        )
+        is_done = connection.execute(
+            text("SELECT is_done FROM plan_tasks WHERE id = 'task-id'")
+        ).scalar_one()
+
+    assert bool(is_done) is False
 
 
 def test_upgrade_head_creates_current_sqlite_schema(tmp_path: Path):
     engine = create_engine(f"sqlite:///{tmp_path / 'migration.db'}")
 
-    _upgrade_head(engine)
+    _upgrade(engine)
 
+    _assert_current_schema(engine)
+
+
+def test_upgrade_from_baseline_updates_sqlite_schema(tmp_path: Path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'migration.db'}")
+
+    _upgrade(engine, BASELINE_REVISION)
+    _upgrade(engine)
+
+    with engine.connect() as connection:
+        revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+
+    assert revision == CURRENT_REVISION
     _assert_current_schema(engine)
 
 
@@ -80,6 +125,6 @@ def test_upgrade_head_creates_current_postgresql_schema():
         connection.execute(text("DROP SCHEMA public CASCADE"))
         connection.execute(text("CREATE SCHEMA public"))
 
-    _upgrade_head(engine)
+    _upgrade(engine)
 
     _assert_current_schema(engine)
