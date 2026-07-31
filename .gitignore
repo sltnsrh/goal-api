@@ -24,6 +24,10 @@ htmlcov/
 *.swp
 *.swo
 
+# AI assistant instructions
+CLAUDE.md
+AGENTS.md
+
 # OS
 .DS_Store
 
