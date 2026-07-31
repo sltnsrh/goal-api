@@ -1,19 +1,25 @@
+import os
 from pathlib import Path
 
-from sqlalchemy import create_engine, inspect
+import pytest
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import make_url
 
 from alembic import command
 from alembic.config import Config
 
+POSTGRES_TEST_DATABASE_URL = os.getenv("POSTGRES_TEST_DATABASE_URL")
 
-def test_upgrade_head_creates_current_schema(tmp_path: Path):
-    engine = create_engine(f"sqlite:///{tmp_path / 'migration.db'}")
+
+def _upgrade_head(engine) -> None:
     config = Config("alembic.ini")
 
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
 
+
+def _assert_current_schema(engine) -> None:
     inspector = inspect(engine)
     assert set(inspector.get_table_names()) == {
         "alembic_version",
@@ -49,3 +55,31 @@ def test_upgrade_head_creates_current_schema(tmp_path: Path):
         assert {foreign_key["options"].get("ondelete") for foreign_key in foreign_keys} == {
             "CASCADE"
         }
+
+
+def test_upgrade_head_creates_current_sqlite_schema(tmp_path: Path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'migration.db'}")
+
+    _upgrade_head(engine)
+
+    _assert_current_schema(engine)
+
+
+@pytest.mark.skipif(
+    POSTGRES_TEST_DATABASE_URL is None,
+    reason="POSTGRES_TEST_DATABASE_URL is not configured",
+)
+def test_upgrade_head_creates_current_postgresql_schema():
+    database_url = make_url(POSTGRES_TEST_DATABASE_URL)
+    if database_url.database is None or not database_url.database.endswith("_test"):
+        pytest.fail("POSTGRES_TEST_DATABASE_URL must point to a dedicated *_test database")
+
+    engine = create_engine(database_url)
+
+    with engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+
+    _upgrade_head(engine)
+
+    _assert_current_schema(engine)

@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, false, text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -46,7 +46,7 @@ class PlanTaskEntity(Base):
     plan_id = Column(String, ForeignKey("plans.id", ondelete="CASCADE"), nullable=False, index=True)
     title = Column(String(500), nullable=False)
     position = Column(Integer, nullable=False)
-    is_done = Column(Boolean, nullable=False, default=False, server_default=text("0"))
+    is_done = Column(Boolean, nullable=False, default=False, server_default=false())
     completed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
 

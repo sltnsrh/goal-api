@@ -90,7 +90,9 @@ Never logged: the OpenAI API key, goal text or prompts, OpenAI response content,
 - Pydantic Settings
 - SQLAlchemy
 - SQLite
+- PostgreSQL
 - Alembic
+- Docker Compose
 - OpenAI API
 
 ## Environment
@@ -103,7 +105,7 @@ Optional:
 
 - `OPENAI_MODEL` - defaults to `gpt-5.5-mini`
 - `OPENAI_TIMEOUT_SECONDS` - defaults to `20`
-- `SQLITE_DATABASE_PATH` - defaults to `./data/goals.db`
+- `DATABASE_URL` - defaults to `sqlite:///./data/goals.db`
 - `LOG_LEVEL` - defaults to `INFO`
 
 ## Run locally
@@ -134,7 +136,7 @@ alembic revision --autogenerate -m "describe schema change"
 alembic upgrade head
 ```
 
-## Run with Docker
+## Run with Docker (SQLite)
 
 Build the image:
 
@@ -169,6 +171,29 @@ curl http://localhost:8000/health
 
 The image runs Uvicorn without auto-reload and does not include `.env` or local SQLite data.
 `goal-api-data` persists `/app/data/goals.db` across container restarts.
+
+## Run with Docker Compose (PostgreSQL)
+
+Start PostgreSQL, apply Alembic migrations, then start the API:
+
+```bash
+docker compose up --build
+```
+
+The `migrate` service must complete successfully before the `api` service starts. Verify the API:
+
+```bash
+curl http://localhost:8000/health
+```
+
+`postgres-data` is a named volume, so `docker compose down` keeps goals, plans, tasks, and
+reviews. Reset the PostgreSQL database only when needed:
+
+```bash
+docker compose down -v
+```
+
+Compose creates a new PostgreSQL database; it does not import data from `data/goals.db`.
 
 ## Tests
 
@@ -208,7 +233,7 @@ Services
   ↓
 Repositories
   ↓
-SQLite
+SQLite / PostgreSQL
 OpenAI
   ↑
 Goal Analysis / Goal Planning
@@ -232,6 +257,7 @@ Implemented:
 - Test coverage
 - Docker runtime image configuration with verified persistent SQLite volume
 - Alembic baseline migration for the current SQLite schema
+- PostgreSQL Docker Compose stack with an explicit migration service and named volume
 
 ## Notes
 
