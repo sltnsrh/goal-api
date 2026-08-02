@@ -17,6 +17,7 @@ class AnalysisStatus(str, Enum):
 
 class ApiErrorCode(str, Enum):
     database_unavailable = "DATABASE_UNAVAILABLE"
+    rate_limit_exceeded = "RATE_LIMIT_EXCEEDED"
     goal_not_found = "GOAL_NOT_FOUND"
     goal_plan_not_found = "GOAL_PLAN_NOT_FOUND"
     goal_plan_not_ready = "GOAL_PLAN_NOT_READY"

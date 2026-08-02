@@ -99,6 +99,23 @@ def test_unhandled_exception_logs_500_and_returns_request_id(capturing_logs):
     assert log["request_id"] == response.headers["X-Request-Id"]
 
 
+def test_rate_limited_request_is_logged_once(capturing_logs):
+    """Rate-limit middleware responses still pass through request logging."""
+    client = TestClient(app, client=("203.0.113.5", 50000))
+
+    for _ in range(10):
+        assert client.post("/goals/missing-goal/analyze").status_code == 404
+    response = client.post("/goals/missing-goal/analyze")
+
+    assert response.status_code == 429
+
+    rate_limit_logs = [
+        log for log in _logs_for_event(capturing_logs, "http_request") if log["status_code"] == 429
+    ]
+    assert len(rate_limit_logs) == 1
+    assert rate_limit_logs[0]["request_id"] == response.headers["X-Request-Id"]
+
+
 def test_ai_call_success_logged(capturing_logs):
     """Test that successful AI calls are logged with correct fields."""
     from app.schemas import GoalAnalyzeResponse, RiskLevel

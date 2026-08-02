@@ -4,13 +4,15 @@ from starlette.responses import PlainTextResponse, Response
 
 from app.core.config import settings
 from app.core.logging import configure_logging
-from app.core.middleware import RequestLoggingMiddleware
+from app.core.middleware import AiRateLimitMiddleware, RequestLoggingMiddleware
 from app.routers.goals import router as goals_router
 from app.routers.health import router as health_router
 
 configure_logging(settings.log_level)
 
 app = FastAPI(title="Goal OS API", version="0.1.0")
+# Register logging last so it adds X-Request-Id and logs rate-limited responses.
+app.add_middleware(AiRateLimitMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 app.include_router(health_router)
 app.include_router(goals_router)

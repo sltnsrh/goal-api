@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     openai_timeout_seconds: float = 20.0
     database_url: SecretStr = SecretStr("sqlite:///./data/goals.db")
     log_level: str = "INFO"
+    ai_rate_limit_requests: int = Field(default=10, gt=0)
+    ai_rate_limit_window_seconds: int = Field(default=60, gt=0)
+    ai_rate_limit_max_clients: int = Field(default=10_000, gt=0)
 
 
 @lru_cache

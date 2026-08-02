@@ -1,14 +1,51 @@
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 
+from app.core.config import settings
 from app.core.logging import new_request_id, request_id_var
+from app.core.rate_limit import FixedWindowRateLimiter
+from app.schemas import ApiErrorCode, ApiErrorDetail
 
 logger = logging.getLogger(__name__)
+
+_AI_ENDPOINT_PATH = re.compile(r"^/goals/[^/]+/(?:analyze|plan|reviews)$")
+ai_rate_limiter = FixedWindowRateLimiter(
+    max_requests=settings.ai_rate_limit_requests,
+    window_seconds=settings.ai_rate_limit_window_seconds,
+    max_clients=settings.ai_rate_limit_max_clients,
+)
+
+
+class AiRateLimitMiddleware(BaseHTTPMiddleware):
+    """Limit billable AI requests per client IP for this application instance."""
+
+    async def dispatch(
+        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Reject AI requests that exceed the configured fixed-window limit."""
+        if request.method != "POST" or not _AI_ENDPOINT_PATH.fullmatch(request.url.path):
+            return await call_next(request)
+
+        client_ip = request.client.host if request.client else "unknown"
+        retry_after = ai_rate_limiter.check(client_ip)
+        if retry_after is None:
+            return await call_next(request)
+
+        detail = ApiErrorDetail(
+            code=ApiErrorCode.rate_limit_exceeded,
+            message="Too many AI requests",
+        ).model_dump(mode="json")
+        return JSONResponse(
+            status_code=429,
+            content={"detail": detail},
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
