@@ -1,6 +1,6 @@
 annotated-doc==0.0.4
 annotated-types==0.7.0
-alembic==1.16.5
+alembic==1.18.5
 anyio==4.13.0
 certifi==2026.5.20
 click==8.4.1
@@ -20,6 +20,7 @@ pluggy==1.6.0
 pydantic==2.13.4
 pydantic-settings==2.14.2
 pydantic_core==2.46.4
+psycopg[binary]==3.2.10
 Pygments==2.20.0
 pytest==9.0.3
 ruff==0.12.4

@@ -1,19 +1,24 @@
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import MetaData, create_engine, event
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.core.config import settings
 
-SQLITE_DATABASE_PATH = Path(settings.sqlite_database_path).expanduser()
-SQLITE_DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+DATABASE_URL = settings.database_url.get_secret_value()
+database_url = make_url(DATABASE_URL)
+engine_options: dict[str, Any] = {}
 
-SQLALCHEMY_DATABASE_URL = f"sqlite:///{SQLITE_DATABASE_PATH}"
+if database_url.get_backend_name() == "sqlite":
+    if database_url.database and database_url.database != ":memory:":
+        expanded_path = Path(database_url.database).expanduser()
+        expanded_path.parent.mkdir(parents=True, exist_ok=True)
+        database_url = database_url.set(database=str(expanded_path))
+    engine_options["connect_args"] = {"check_same_thread": False}
 
-engine = create_engine(
-    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
-)
+engine = create_engine(database_url, **engine_options)
 
 
 def enable_sqlite_foreign_keys(target_engine: Engine) -> None:
@@ -32,7 +37,8 @@ def enable_sqlite_foreign_keys(target_engine: Engine) -> None:
         cursor.close()
 
 
-enable_sqlite_foreign_keys(engine)
+if database_url.get_backend_name() == "sqlite":
+    enable_sqlite_foreign_keys(engine)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

@@ -5,7 +5,7 @@ from sqlalchemy.engine import make_url
 
 from alembic import context
 from app.db import models  # noqa: F401
-from app.db.database import SQLALCHEMY_DATABASE_URL, Base
+from app.db.database import DATABASE_URL, Base
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -16,7 +16,7 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", SQLALCHEMY_DATABASE_URL)
+config.set_main_option("sqlalchemy.url", DATABASE_URL)
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
