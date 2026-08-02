@@ -45,6 +45,7 @@ _PLAN_TASK_NOT_FOUND = _api_error(
 _NOT_FOUND_RESPONSE = {404: {"model": ApiErrorResponse, "description": "Resource not found"}}
 _PLAN_NOT_READY_RESPONSE = {409: {"model": ApiErrorResponse, "description": "Goal plan is not ready"}}
 _AI_PROVIDER_ERROR_RESPONSE = {502: {"model": ApiErrorResponse, "description": "AI provider error"}}
+_RATE_LIMIT_RESPONSE = {429: {"model": ApiErrorResponse, "description": "AI rate limit exceeded"}}
 
 
 @router.post("", response_model=GoalResponse, status_code=201)
@@ -84,7 +85,7 @@ def get_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalDetai
 @router.post(
     "/{goal_id}/analyze",
     response_model=GoalAnalyzeResponse,
-    responses={**_NOT_FOUND_RESPONSE, **_AI_PROVIDER_ERROR_RESPONSE},
+    responses={**_NOT_FOUND_RESPONSE, **_AI_PROVIDER_ERROR_RESPONSE, **_RATE_LIMIT_RESPONSE},
 )
 def analyze_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalAnalyzeResponse:
     entity = goal_service.get_goal(db, goal_id)
@@ -106,6 +107,7 @@ def analyze_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalA
         **_NOT_FOUND_RESPONSE,
         **_PLAN_NOT_READY_RESPONSE,
         **_AI_PROVIDER_ERROR_RESPONSE,
+        **_RATE_LIMIT_RESPONSE,
     },
 )
 def plan_goal(goal_id: str, db: Annotated[Session, Depends(get_db)]) -> GoalPlanDetailResponse:
@@ -187,7 +189,7 @@ def update_plan_task(
 @router.post(
     "/{goal_id}/reviews",
     response_model=GoalReviewResponse,
-    responses={**_NOT_FOUND_RESPONSE, **_AI_PROVIDER_ERROR_RESPONSE},
+    responses={**_NOT_FOUND_RESPONSE, **_AI_PROVIDER_ERROR_RESPONSE, **_RATE_LIMIT_RESPONSE},
 )
 def create_goal_review(
     goal_id: str,

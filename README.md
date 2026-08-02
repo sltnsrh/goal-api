@@ -73,6 +73,21 @@ Error responses use a stable code and a human-readable message. Available respon
 
 Health checks do not call OpenAI.
 
+## AI rate limiting
+
+`POST /goals/{goal_id}/analyze`, `POST /goals/{goal_id}/plan`, and
+`POST /goals/{goal_id}/reviews` share a limit of 10 requests per 60 seconds for each client IP
+(defaults, configurable via `AI_RATE_LIMIT_REQUESTS` / `AI_RATE_LIMIT_WINDOW_SECONDS`).
+When exceeded, the API returns `429 RATE_LIMIT_EXCEEDED` and a `Retry-After` header.
+
+The in-memory client bucket cache is capped at 10,000 entries by default
+(`AI_RATE_LIMIT_MAX_CLIENTS`); when full, it evicts the least recently used client bucket.
+
+The limit is in-memory and applies only to one API process. It is not shared across multiple
+instances or workers; a distributed deployment needs shared rate-limit storage and an
+authenticated client identity. The API intentionally uses the direct client address rather than
+untrusted `X-Forwarded-For` headers.
+
 ## Logging
 
 The API emits structured JSON logs to stdout on a dedicated `app` logger, kept separate from third-party library logging (httpx, SQLAlchemy, uvicorn) so nothing uncontrolled leaks into the JSON stream.
@@ -116,6 +131,9 @@ Optional:
 - `OPENAI_TIMEOUT_SECONDS` - defaults to `20`
 - `DATABASE_URL` - defaults to `sqlite:///./data/goals.db`
 - `LOG_LEVEL` - defaults to `INFO`
+- `AI_RATE_LIMIT_REQUESTS` - defaults to `10`
+- `AI_RATE_LIMIT_WINDOW_SECONDS` - defaults to `60`
+- `AI_RATE_LIMIT_MAX_CLIENTS` - defaults to `10000`
 
 ## Run locally
 
@@ -270,6 +288,7 @@ Implemented:
 - Alembic baseline migration for the current SQLite schema
 - PostgreSQL Docker Compose stack with an explicit migration service and named volume
 - Liveness and database-readiness health checks
+- Shared in-memory rate limiting for AI endpoints
 
 ## Notes
 
