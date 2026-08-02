@@ -80,6 +80,7 @@ def test_openapi_documents_error_responses():
 
     error_codes = schema["components"]["schemas"]["ApiErrorCode"]["enum"]
     assert error_codes == [
+        "DATABASE_UNAVAILABLE",
         "GOAL_NOT_FOUND",
         "GOAL_PLAN_NOT_FOUND",
         "GOAL_PLAN_NOT_READY",
