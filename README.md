@@ -38,7 +38,8 @@ Create a goal:
 
 ### Endpoints
 
-- `GET /health`
+- `GET /health/live`
+- `GET /health/ready`
 - `POST /goals`
 - `GET /goals`
 - `GET /goals/{goal_id}`
@@ -63,6 +64,14 @@ Error responses use a stable code and a human-readable message. Available respon
   }
 }
 ```
+
+## Health checks
+
+- `GET /health/live` verifies that the FastAPI process is running.
+- `GET /health/ready` verifies database connectivity with a lightweight query. It returns `503`
+  with `DATABASE_UNAVAILABLE` when the database cannot serve requests.
+
+Health checks do not call OpenAI.
 
 ## Logging
 
@@ -166,7 +175,8 @@ docker run --rm --name goal-api \
 Verify the container:
 
 ```bash
-curl http://localhost:8000/health
+curl http://localhost:8000/health/live
+curl http://localhost:8000/health/ready
 ```
 
 The image runs Uvicorn without auto-reload and does not include `.env` or local SQLite data.
@@ -183,7 +193,8 @@ docker compose up --build
 The `migrate` service must complete successfully before the `api` service starts. Verify the API:
 
 ```bash
-curl http://localhost:8000/health
+curl http://localhost:8000/health/live
+curl http://localhost:8000/health/ready
 ```
 
 `postgres-data` is a named volume, so `docker compose down` keeps goals, plans, tasks, and
@@ -258,6 +269,7 @@ Implemented:
 - Docker runtime image configuration with verified persistent SQLite volume
 - Alembic baseline migration for the current SQLite schema
 - PostgreSQL Docker Compose stack with an explicit migration service and named volume
+- Liveness and database-readiness health checks
 
 ## Notes
 

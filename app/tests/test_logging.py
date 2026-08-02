@@ -44,7 +44,7 @@ def _logs_for_event(handler: _CollectingHandler, event: str) -> list[dict]:
 def test_http_request_logged(capturing_logs):
     """Test that HTTP requests are logged with correct fields."""
     client = TestClient(app)
-    response = client.get("/health")
+    response = client.get("/health/live")
 
     assert response.status_code == 200
 
@@ -53,7 +53,7 @@ def test_http_request_logged(capturing_logs):
 
     log = http_logs[0]
     assert log["method"] == "GET"
-    assert log["path"] == "/health"
+    assert log["path"] == "/health/live"
     assert log["status_code"] == 200
     assert log["duration_ms"] >= 0
     assert log["request_id"]
@@ -63,8 +63,8 @@ def test_different_requests_have_different_ids(capturing_logs):
     """Test that each request gets a unique request_id."""
     client = TestClient(app)
 
-    response1 = client.get("/health")
-    response2 = client.get("/health")
+    response1 = client.get("/health/live")
+    response2 = client.get("/health/live")
 
     http_logs = _logs_for_event(capturing_logs, "http_request")
     assert len(http_logs) == 2
@@ -209,7 +209,7 @@ def test_all_logs_are_valid_json(capturing_logs):
     """Test that every log line is valid JSON."""
     client = TestClient(app)
 
-    client.get("/health")
+    client.get("/health/live")
     client.get("/goals?limit=5")
 
     for log_line in capturing_logs.records:
